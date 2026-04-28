@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MCP_BIN="$ROOT_DIR/build/mermy-mcp"
+export MERMY_REPO_ROOT="$ROOT_DIR"
+export MERMY_APP_PATH="${MERMY_APP_PATH:-$ROOT_DIR/build/Mermy.app}"
+
+if [[ ! -x "$MCP_BIN" || "$ROOT_DIR/Sources/MermyMCP/main.swift" -nt "$MCP_BIN" ]]; then
+  "$ROOT_DIR/scripts/build-mcp.sh" >/dev/null
+fi
+
+exec "$MCP_BIN" "$@"
