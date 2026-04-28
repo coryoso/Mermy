@@ -2,12 +2,89 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MCP_BIN="$ROOT_DIR/build/mermy-mcp"
+DERIVED_DATA_DIR="${MERMY_DERIVED_DATA_DIR:-$ROOT_DIR/build/DerivedData}"
+CONFIGURATION="${CONFIGURATION:-Release}"
+CODE_SIGNING_ALLOWED="${CODE_SIGNING_ALLOWED:-NO}"
+PRODUCTS_DIR="$DERIVED_DATA_DIR/Build/Products/$CONFIGURATION"
+APP_PATH="$PRODUCTS_DIR/Mermy.app"
+APP_BIN="$APP_PATH/Contents/MacOS/Mermy"
+MCP_BIN="$PRODUCTS_DIR/mermy-mcp"
+PROJECT_FILE="$ROOT_DIR/Mermy.xcodeproj/project.pbxproj"
+BUILD_STAMP="$PRODUCTS_DIR/.mermy-xcode-build"
 export MERMY_REPO_ROOT="$ROOT_DIR"
-export MERMY_APP_PATH="${MERMY_APP_PATH:-$ROOT_DIR/build/Mermy.app}"
+export MERMY_APP_PATH="${MERMY_APP_PATH:-$APP_PATH}"
 
-if [[ ! -x "$MCP_BIN" || "$ROOT_DIR/Sources/MermyMCP/main.swift" -nt "$MCP_BIN" ]]; then
-  "$ROOT_DIR/scripts/build-mcp.sh" >/dev/null
+is_stale() {
+  local output="$1"
+  shift
+
+  if [[ ! -f "$output" && ! -x "$output" ]]; then
+    return 0
+  fi
+
+  for input in "$@"; do
+    [[ -e "$input" ]] || continue
+    if [[ -n "$(find "$input" -type f -newer "$output" -print -quit)" ]]; then
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+ensure_project() {
+  if is_stale "$PROJECT_FILE" "$ROOT_DIR/project.yml"; then
+    if ! command -v xcodegen >/dev/null 2>&1; then
+      echo "xcodegen is required to generate Mermy.xcodeproj from project.yml." >&2
+      echo "Install it with: brew install xcodegen" >&2
+      exit 1
+    fi
+
+    (cd "$ROOT_DIR" && xcodegen generate) >/dev/null
+  fi
+}
+
+build_with_xcode() {
+  local sdk_version sdk_major
+
+  sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
+  sdk_major="${sdk_version%%.*}"
+
+  if (( sdk_major < 26 )); then
+    echo "Mermy must be built with the macOS 26 SDK. Selected SDK: $sdk_version" >&2
+    exit 1
+  fi
+
+  ensure_project
+
+  xcodebuild \
+    -project "$ROOT_DIR/Mermy.xcodeproj" \
+    -scheme Mermy \
+    -configuration "$CONFIGURATION" \
+    -derivedDataPath "$DERIVED_DATA_DIR" \
+    SDKROOT=macosx \
+    CODE_SIGNING_ALLOWED="$CODE_SIGNING_ALLOWED" \
+    build >/dev/null
+
+  xcodebuild \
+    -project "$ROOT_DIR/Mermy.xcodeproj" \
+    -scheme MermyMCP \
+    -configuration "$CONFIGURATION" \
+    -derivedDataPath "$DERIVED_DATA_DIR" \
+    SDKROOT=macosx \
+    CODE_SIGNING_ALLOWED="$CODE_SIGNING_ALLOWED" \
+    build >/dev/null
+
+  touch "$BUILD_STAMP"
+
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -f "$MERMY_APP_PATH" >/dev/null 2>&1 || true
+}
+
+if [[ ! -x "$MCP_BIN" ]] ||
+  [[ ! -x "$APP_BIN" ]] ||
+  is_stale "$BUILD_STAMP" "$ROOT_DIR/project.yml" "$ROOT_DIR/Sources" "$ROOT_DIR/Resources"; then
+  build_with_xcode
 fi
 
 exec "$MCP_BIN" "$@"

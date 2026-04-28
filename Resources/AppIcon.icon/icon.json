@@ -1,56 +1,81 @@
 {
-  "groups": [
+  "color-space-for-untagged-svg-colors" : "display-p3",
+  "fill-specializations" : [
     {
-      "layers": [
-        {
-          "image-name": "foreground.png",
-          "name": "glyph",
-          "glass": true,
-          "position": {
-            "scale": 0.56,
-            "translation-in-points": [0, 0]
-          }
-        },
-        {
-          "image-name": "Nodes.png",
-          "name": "Nodes",
-          "opacity": 0.84,
-          "blend-mode": "normal",
-          "glass": true,
-          "position": {
-            "scale": 0.56,
-            "translation-in-points": [0, 0]
+      "value" : {
+        "linear-gradient" : [
+          "display-p3:0.00000,0.68539,0.78382,1.00000",
+          "srgb:0.00000,0.59083,0.64220,1.00000"
+        ],
+        "orientation" : {
+          "start" : {
+            "x" : 0.5,
+            "y" : 0
+          },
+          "stop" : {
+            "x" : 0.5,
+            "y" : 0.7
           }
         }
-      ],
-      "name": "Foreground",
-      "specular": true,
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.48
-      },
-      "blur-material": 0.28,
-      "translucency": {
-        "enabled": true,
-        "value": 0.36
-      }
-    }
-  ],
-  "supported-platforms": {
-    "squares": "shared",
-    "circles": ["watchOS"]
-  },
-  "fill-specializations": [
-    {
-      "value": {
-        "solid": "srgb:0.05882,0.41961,0.45098,1.00000"
       }
     },
     {
-      "appearance": "dark",
-      "value": {
-        "solid": "srgb:0.07451,0.14510,0.16863,1.00000"
+      "appearance" : "dark",
+      "value" : {
+        "solid" : "srgb:0.07451,0.14510,0.16863,1.00000"
       }
     }
-  ]
+  ],
+  "groups" : [
+    {
+      "blur-material" : 0.28,
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "foreground.png",
+          "name" : "glyph",
+          "position" : {
+            "scale" : 0.56,
+            "translation-in-points" : [
+              0,
+              -65.671875
+            ]
+          }
+        },
+        {
+          "blend-mode" : "overlay",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Nodes.png",
+          "name" : "Nodes",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 0.56,
+            "translation-in-points" : [
+              0,
+              -3
+            ]
+          }
+        }
+      ],
+      "name" : "Foreground",
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.48
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.36
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
 }
