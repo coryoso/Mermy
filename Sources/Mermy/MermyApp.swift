@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 private let fallbackDiagram = """
@@ -25,6 +26,11 @@ struct MermyApp: App {
                     appDelegate.openNewDiagram()
                 }
                 .keyboardShortcut("n", modifiers: [.command])
+
+                Button("Open MMD...") {
+                    appDelegate.openMMDFromPanel()
+                }
+                .keyboardShortcut("o", modifiers: [.command])
             }
         }
     }
@@ -50,11 +56,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            guard let request = DiagramRequest(url: url) else { continue }
-            handledInitialRequest = true
-            openDiagram(request)
-        }
+        openDiagramURLs(urls)
+    }
+
+    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
+        openDiagramURLs([URL(fileURLWithPath: filename)])
+    }
+
+    func application(_ sender: NSApplication, openFiles filenames: [String]) {
+        let opened = openDiagramURLs(filenames.map { URL(fileURLWithPath: $0) })
+        sender.reply(toOpenOrPrint: opened ? .success : .failure)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -77,6 +88,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         openDiagram(.init(title: "Mermy", definition: fallbackDiagram, startsInEditMode: true))
     }
 
+    func openMMDFromPanel() {
+        let panel = NSOpenPanel()
+        panel.title = "Open MMD"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.mermaidDiagram]
+
+        panel.begin { [weak self] response in
+            guard response == .OK else { return }
+            let urls = panel.urls
+            Task { @MainActor in
+                self?.openDiagramURLs(urls)
+            }
+        }
+    }
+
+    @discardableResult
+    private func openDiagramURLs(_ urls: [URL]) -> Bool {
+        var openedAnyDiagram = false
+
+        for url in urls {
+            guard let request = DiagramRequest(url: url) else { continue }
+            handledInitialRequest = true
+            openedAnyDiagram = true
+            openDiagram(request)
+        }
+
+        if !urls.isEmpty, !openedAnyDiagram {
+            NSSound.beep()
+        }
+
+        return openedAnyDiagram
+    }
+
     private func openDiagram(_ request: DiagramRequest) {
         let identifier = UUID().uuidString
         let rootView = DiagramWindowView(request: request)
@@ -84,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let window = NSWindow(contentViewController: hostingController)
 
         window.identifier = NSUserInterfaceItemIdentifier(identifier)
-        window.title = "Mermy"
+        window.title = request.title
         window.setContentSize(NSSize(width: 1120, height: 780))
         window.minSize = NSSize(width: 520, height: 360)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -92,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
         window.isMovableByWindowBackground = true
+        window.representedURL = request.sourceURL
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()
@@ -106,14 +153,21 @@ private struct DiagramRequest {
     let title: String
     let definition: String
     let startsInEditMode: Bool
+    let sourceURL: URL?
 
-    init(title: String, definition: String, startsInEditMode: Bool = false) {
+    init(title: String, definition: String, startsInEditMode: Bool = false, sourceURL: URL? = nil) {
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Mermaid Diagram" : title
         self.definition = definition
         self.startsInEditMode = startsInEditMode
+        self.sourceURL = sourceURL
     }
 
     init?(url: URL) {
+        if url.isFileURL {
+            self.init(fileURL: url)
+            return
+        }
+
         guard url.scheme == "mermy" else { return nil }
 
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
@@ -122,8 +176,8 @@ private struct DiagramRequest {
 
         if let filePath = queryItems.first(named: "file")?.value {
             let fileURL = URL(fileURLWithPath: filePath)
-            guard let definition = try? String(contentsOf: fileURL, encoding: .utf8) else { return nil }
-            self.init(title: title, definition: definition)
+            guard let definition = Self.readDefinition(from: fileURL) else { return nil }
+            self.init(title: title, definition: definition, sourceURL: fileURL)
             return
         }
 
@@ -136,6 +190,27 @@ private struct DiagramRequest {
 
         return nil
     }
+
+    private init?(fileURL: URL) {
+        guard fileURL.pathExtension.caseInsensitiveCompare("mmd") == .orderedSame else { return nil }
+        guard let definition = Self.readDefinition(from: fileURL) else { return nil }
+        self.init(title: fileURL.deletingPathExtension().lastPathComponent, definition: definition, sourceURL: fileURL)
+    }
+
+    private static func readDefinition(from fileURL: URL) -> String? {
+        let didStartAccessing = fileURL.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccessing {
+                fileURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return try? String(contentsOf: fileURL, encoding: .utf8)
+    }
+}
+
+private extension UTType {
+    static let mermaidDiagram = UTType(exportedAs: "com.corneliuscarl.mermy.mmd", conformingTo: .plainText)
 }
 
 private extension Array where Element == URLQueryItem {
@@ -168,7 +243,7 @@ private func requestFromArguments(_ arguments: [String]) -> DiagramRequest? {
 
     if let filePath,
        let definition = try? String(contentsOf: URL(fileURLWithPath: filePath), encoding: .utf8) {
-        return DiagramRequest(title: title, definition: definition)
+        return DiagramRequest(title: title, definition: definition, sourceURL: URL(fileURLWithPath: filePath))
     }
 
     if let inlineDefinition {
@@ -179,6 +254,8 @@ private func requestFromArguments(_ arguments: [String]) -> DiagramRequest? {
 }
 
 private struct DiagramWindowView: View {
+    private let documentTitle: String
+
     @State private var draftDefinition: String
     @State private var isEditMode: Bool
     @State private var viewerCommand: ViewerCommandRequest?
@@ -186,6 +263,7 @@ private struct DiagramWindowView: View {
     @State private var renderStatus: RenderStatus = .checking
 
     init(request: DiagramRequest) {
+        documentTitle = request.title
         _draftDefinition = State(initialValue: request.definition)
         _isEditMode = State(initialValue: request.startsInEditMode)
     }

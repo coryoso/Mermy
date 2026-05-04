@@ -33,10 +33,27 @@ targets:
         CFBundleVersion: "1"
         LSMinimumSystemVersion: "26.0"
         NSHighResolutionCapable: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeExtensions:
+              - mmd
+            CFBundleTypeName: Mermaid Diagram
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes:
+              - com.corneliuscarl.mermy.mmd
         CFBundleURLTypes:
           - CFBundleURLName: com.corneliuscarl.Mermy
             CFBundleURLSchemes:
               - mermy
+        UTExportedTypeDeclarations:
+          - UTTypeConformsTo:
+              - public.plain-text
+            UTTypeDescription: Mermaid Diagram
+            UTTypeIdentifier: com.corneliuscarl.mermy.mmd
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - mmd
+              public.mime-type: text/vnd.mermaid
   MermyMCP:
     type: tool
     platform: macOS

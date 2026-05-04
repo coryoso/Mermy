@@ -20,6 +20,7 @@ xcodebuild -project Mermy.xcodeproj -scheme MermyMCP -configuration Release buil
 
 The app uses the SwiftUI lifecycle and SwiftUI window content. WebKit is bridged through `NSViewRepresentable` for Mermaid rendering, while editor and viewer controls stay native SwiftUI controls.
 Launching the app normally opens an editable diagram window. Use the sidebar button to toggle the editor. Edits are validated with Mermaid automatically; valid input repaints the diagram, invalid input leaves the last valid render visible.
+Mermy can also open Mermaid `.mmd` files from Finder, from File > Open MMD, or by dragging files onto the app icon. The app declares `.mmd` as its Mermaid Diagram document type, so built apps register with Launch Services during build/run.
 
 The app icon lives in `Resources/AppIcon.icon`, the macOS 26 Icon Composer bundle format. It is checked in and compiled by Xcode with the app target; there are no custom icon generation scripts.
 
