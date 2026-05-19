@@ -4,16 +4,23 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private enum DiagramPlacement {
+        case automatic
+        case selectedTabGroup
+    }
+
     private struct WindowRecord {
         let window: NSWindow
         let document: DiagramDocument
     }
 
+    private let diagramTabbingIdentifier = "com.corneliuscarl.Mermy.diagram"
     private var windows: [String: WindowRecord] = [:]
     private var handledInitialRequest = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
+        NSWindow.allowsAutomaticWindowTabbing = true
 
         if let request = requestFromArguments(CommandLine.arguments) {
             handledInitialRequest = true
@@ -59,6 +66,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         openDiagram(.init(title: "Mermy", definition: fallbackDiagram, startsInEditMode: true))
     }
 
+    func openNewTab() {
+        openDiagram(.init(title: "Mermy", definition: fallbackDiagram, startsInEditMode: true), placement: .selectedTabGroup)
+    }
+
     func openMMDFromPanel() {
         let panel = NSOpenPanel()
         panel.title = "Open MMD"
@@ -95,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let request = DiagramRequest(url: url) else { continue }
             handledInitialRequest = true
             openedAnyDiagram = true
-            openDiagram(request)
+            openDiagram(request, placement: .selectedTabGroup)
         }
 
         if !urls.isEmpty, !openedAnyDiagram {
@@ -105,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return openedAnyDiagram
     }
 
-    private func openDiagram(_ request: DiagramRequest) {
+    private func openDiagram(_ request: DiagramRequest, placement: DiagramPlacement = .automatic) {
         let identifier = UUID().uuidString
         let document = DiagramDocument(request: request)
         let rootView = DiagramWindowView(document: document)
@@ -117,9 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.setContentSize(NSSize(width: 1120, height: 780))
         window.minSize = NSSize(width: 520, height: 360)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = false
+        window.titleVisibility = .visible
         window.toolbarStyle = .unified
+        window.tabbingIdentifier = diagramTabbingIdentifier
+        window.tabbingMode = .preferred
         window.isMovableByWindowBackground = true
         window.representedURL = request.sourceURL
         window.isReleasedWhenClosed = false
@@ -127,8 +140,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window.center()
 
         windows[identifier] = WindowRecord(window: window, document: document)
+        if placement == .selectedTabGroup, let tabGroupWindow = selectedDiagramWindow {
+            tabGroupWindow.addTabbedWindow(window, ordered: .above)
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private var selectedDiagramWindow: NSWindow? {
+        guard let keyWindow = NSApp.keyWindow,
+              keyWindow.tabbingIdentifier == diagramTabbingIdentifier else {
+            return nil
+        }
+
+        return keyWindow
     }
 
     private var keyWindowDocument: DiagramDocument? {

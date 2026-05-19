@@ -1,7 +1,10 @@
+import AppKit
 import SwiftUI
 
 struct DiagramWindowView: View {
     @ObservedObject private var document: DiagramDocument
+    @State private var editorWidth: CGFloat = 340
+    @State private var editorDragStartWidth: CGFloat?
 
     init(document: DiagramDocument) {
         self.document = document
@@ -11,10 +14,10 @@ struct DiagramWindowView: View {
         HStack(spacing: 0) {
             if document.isEditMode {
                 editorPane
-                    .frame(width: 320)
+                    .frame(width: editorWidth)
                     .transition(.move(edge: .leading).combined(with: .opacity))
 
-                Divider()
+                editorResizeHandle
             }
 
             viewerPane
@@ -37,8 +40,8 @@ struct DiagramWindowView: View {
                 .help(document.isEditMode ? "Hide editor" : "Show editor")
             }
         }
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .toolbarBackground(.regularMaterial, for: .windowToolbar)
+        .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         .animation(.smooth(duration: 0.22), value: document.isEditMode)
         .onChange(of: document.draftDefinition) { _, _ in
             document.renderStatus = .checking
@@ -51,8 +54,8 @@ struct DiagramWindowView: View {
                 Text("Editor")
                     .font(.headline)
 
-                if case .invalid(let message) = document.renderStatus {
-                    Label("Invalid", systemImage: "exclamationmark.triangle.fill")
+                if case .invalid(let message, let line) = document.renderStatus {
+                    Label(line.map { "Invalid on line \($0)" } ?? "Invalid", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(Color(red: 0.65, green: 0.22, blue: 0.72))
                         .help(message)
@@ -75,7 +78,7 @@ struct DiagramWindowView: View {
 
             Divider()
 
-            MermaidCodeEditor(text: $document.draftDefinition)
+            MermaidCodeEditor(text: $document.draftDefinition, renderStatus: document.renderStatus)
         }
         .background {
             ZStack {
@@ -83,6 +86,40 @@ struct DiagramWindowView: View {
                 Rectangle().fill(.thinMaterial)
             }
         }
+    }
+
+    private var editorResizeHandle: some View {
+        ZStack {
+            Divider()
+
+            Rectangle()
+                .fill(Color.clear)
+                .frame(width: 10)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 1)
+                        .onChanged { value in
+                            if editorDragStartWidth == nil {
+                                editorDragStartWidth = editorWidth
+                            }
+
+                            let proposedWidth = (editorDragStartWidth ?? editorWidth) + value.translation.width
+                            editorWidth = min(max(proposedWidth, 240), 640)
+                        }
+                        .onEnded { _ in
+                            editorDragStartWidth = nil
+                        }
+                )
+                .onHover { isHovering in
+                    if isHovering {
+                        NSCursor.resizeLeftRight.push()
+                    } else {
+                        NSCursor.pop()
+                    }
+                }
+                .help("Resize editor")
+        }
+        .frame(width: 10)
     }
 
     private var viewerPane: some View {

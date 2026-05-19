@@ -24,7 +24,7 @@ private struct DiagramOpener {
 
     func open(definition: String, title: String?) throws -> URL {
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? title! : "Mermaid Diagram"
-        let fileURL = try writeDiagram(definition)
+        let fileURL = try writeDiagram(MermaidSourceNormalizer.normalize(definition))
         let url = mermyURL(fileURL: fileURL, title: title)
 
         _ = run(
@@ -301,4 +301,3 @@ if CommandLine.arguments.contains("--self-test") {
 } else {
     MCPServer().run()
 }
-

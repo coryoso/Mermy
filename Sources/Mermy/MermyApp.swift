@@ -19,6 +19,11 @@ struct MermyApp: App {
                     appDelegate.openMMDFromPanel()
                 }
                 .keyboardShortcut("o", modifiers: [.command])
+
+                Button("New Tab") {
+                    appDelegate.openNewTab()
+                }
+                .keyboardShortcut("t", modifiers: [.command])
             }
 
             CommandGroup(after: .pasteboard) {

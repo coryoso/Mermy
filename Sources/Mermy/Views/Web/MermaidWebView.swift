@@ -115,9 +115,17 @@ struct MermaidWebView: NSViewRepresentable {
             case "render":
                 let isValid = body["valid"] as? Bool ?? false
                 let message = body["message"] as? String ?? "Invalid Mermaid"
+                let line: Int?
+                if let value = body["line"] as? Int {
+                    line = value
+                } else if let value = body["line"] as? NSNumber {
+                    line = value.intValue
+                } else {
+                    line = RenderStatus.issueLine(from: message)
+                }
 
                 DispatchQueue.main.async {
-                    self.renderStatus.wrappedValue = isValid ? .valid : .invalid(message)
+                    self.renderStatus.wrappedValue = isValid ? .valid : .invalid(message: message, line: line)
                 }
 
             default:

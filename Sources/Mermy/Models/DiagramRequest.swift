@@ -8,7 +8,7 @@ struct DiagramRequest {
 
     init(title: String, definition: String, startsInEditMode: Bool = false, sourceURL: URL? = nil) {
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Mermaid Diagram" : title
-        self.definition = definition
+        self.definition = MermaidSourceNormalizer.normalize(definition)
         self.startsInEditMode = startsInEditMode
         self.sourceURL = sourceURL
     }

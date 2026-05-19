@@ -148,8 +148,23 @@ func htmlDocument(definition: String) -> String {
           window.webkit?.messageHandlers?.mermy?.postMessage({ type: 'zoom', percent });
         }
 
-        function publishRenderStatus(valid, message = '') {
-          window.webkit?.messageHandlers?.mermy?.postMessage({ type: 'render', valid, message });
+        function issueLineFromError(error) {
+          const message = String(error && error.message ? error.message : error);
+          const match = message.match(/\\bline\\s+(\\d+)\\b/i) || message.match(/\\bline:\\s*(\\d+)\\b/i);
+          if (match) {
+            return Number.parseInt(match[1], 10);
+          }
+
+          const loc = error?.hash?.loc;
+          if (loc && Number.isFinite(loc.first_line)) {
+            return Math.max(1, loc.first_line);
+          }
+
+          return null;
+        }
+
+        function publishRenderStatus(valid, message = '', line = null) {
+          window.webkit?.messageHandlers?.mermy?.postMessage({ type: 'render', valid, message, line });
         }
 
         function applyTransform() {
@@ -439,7 +454,7 @@ func htmlDocument(definition: String) -> String {
               return;
             }
 
-            publishRenderStatus(false, String(error && error.message ? error.message : error));
+            publishRenderStatus(false, String(error && error.message ? error.message : error), issueLineFromError(error));
             if (!acceptedDefinition) {
               showError(error);
             }
