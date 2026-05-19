@@ -24,6 +24,27 @@ Mermy can also open Mermaid `.mmd` files from Finder, from File > Open MMD, or b
 
 The app icon lives in `Resources/AppIcon.icon`, the macOS 26 Icon Composer bundle format. It is checked in and compiled by Xcode with the app target; there are no custom icon generation scripts.
 
+## Releases and Updates
+
+Mermy uses Sparkle for in-app updates. The appcast URL is:
+
+```text
+https://github.com/coryoso/Mermy/releases/latest/download/appcast.xml
+```
+
+Publishing a GitHub Release with a semantic version tag, such as `v0.1.1`, runs `.github/workflows/release.yml`. The workflow builds the app on `macos-26`, signs it with a Developer ID Application certificate, notarizes and staples the app, packages `Mermy-<version>.zip`, generates a signed Sparkle `appcast.xml`, and uploads both files back to the release.
+
+Configure these repository secrets before publishing the first release:
+
+- `APPLE_CERTIFICATE_BASE64`: base64-encoded Developer ID Application `.p12`.
+- `APPLE_CERTIFICATE_PASSWORD`: password for that `.p12`.
+- `APPLE_ID`: Apple ID used with notarytool.
+- `APPLE_APP_SPECIFIC_PASSWORD`: app-specific password for notarization.
+- `APPLE_TEAM_ID`: Apple developer team ID.
+- `SPARKLE_PRIVATE_KEY`: private EdDSA key produced by Sparkle's `generate_keys`.
+
+Configure `SPARKLE_PUBLIC_KEY` as a repository variable, or as a secret if preferred. Local builds leave the public key empty, which disables the update menu item without affecting development builds.
+
 ## MCP Tool
 
 The MCP server exposes `show_mermaid`:
