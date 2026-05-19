@@ -3,21 +3,19 @@ changelog:
     - title: New features
       labels:
         - feat
-        - feature
     - title: Fixes
       labels:
         - fix
-        - bug
+    - title: Documentation
+      labels:
+        - docs
+    - title: Build and CI
+      labels:
+        - build
+        - ci
     - title: Maintenance
       labels:
         - chore
-        - refactor
-        - ci
-        - build
-        - docs
-        - test
-        - perf
-        - style
     - title: Other changes
       labels:
         - "*"

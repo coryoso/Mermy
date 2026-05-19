@@ -45,6 +45,8 @@ Configure these repository secrets before publishing the first release:
 
 Configure `SPARKLE_PUBLIC_KEY` as a repository variable, or as a secret if preferred. Local builds leave the public key empty, which disables the update menu item without affecting development builds.
 
+GitHub's generated release notes are grouped by the labels in `.github/release.yml`. Pull requests are labeled automatically by `.github/workflows/label-pr.yml` from branch prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `build/`, or `ci/`. PR titles should stay human-readable because GitHub uses them as release-note entries.
+
 ## MCP Tool
 
 The MCP server exposes `show_mermaid`:

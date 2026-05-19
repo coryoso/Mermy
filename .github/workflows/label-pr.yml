@@ -1,0 +1,113 @@
+name: Label Pull Request
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+      - ready_for_review
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  changelog-label:
+    name: Apply changelog label
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Label from branch prefix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+
+          managed_labels=(
+            feat
+            fix
+            chore
+            ci
+            build
+            docs
+          )
+
+          label=""
+
+          shopt -s nocasematch
+          if [[ "$PR_HEAD_REF" =~ ^(feat|fix|docs|chore|build|ci)[/_-] ]]; then
+            type="${BASH_REMATCH[1],,}"
+          else
+            type=""
+          fi
+          shopt -u nocasematch
+
+          case "$type" in
+            feat|fix|docs|chore|build|ci)
+              label="$type"
+              ;;
+          esac
+
+          existing_labels="$(gh api "repos/$REPO/issues/$PR_NUMBER/labels" --jq '.[].name')"
+          for existing_label in $existing_labels; do
+            for managed_label in "${managed_labels[@]}"; do
+              if [[ "$existing_label" == "$managed_label" && "$existing_label" != "$label" ]]; then
+                gh api \
+                  --method DELETE \
+                  "repos/$REPO/issues/$PR_NUMBER/labels/$existing_label" \
+                  >/dev/null
+              fi
+            done
+          done
+
+          if [[ -z "$label" ]]; then
+            echo "No changelog label matched branch prefix. Use feat/, fix/, docs/, chore/, build/, or ci/."
+            exit 0
+          fi
+
+          case "$label" in
+            feat)
+              color="0e8a16"
+              description="New user-facing functionality"
+              ;;
+            fix)
+              color="d73a4a"
+              description="Bug fix"
+              ;;
+            docs)
+              color="0075ca"
+              description="Documentation change"
+              ;;
+            ci|build)
+              color="5319e7"
+              description="Automation or build tooling"
+              ;;
+            *)
+              color="ededed"
+              description="Maintenance change"
+              ;;
+          esac
+
+          if ! gh api "repos/$REPO/labels/$label" >/dev/null 2>&1; then
+            gh api \
+              --method POST \
+              "repos/$REPO/labels" \
+              -f "name=$label" \
+              -f "color=$color" \
+              -f "description=$description" \
+              >/dev/null
+          fi
+
+          gh api \
+            --method POST \
+            "repos/$REPO/issues/$PR_NUMBER/labels" \
+            -f "labels[]=$label" \
+            >/dev/null
+
+          echo "Applied '$label' from '$PR_HEAD_REF'."
